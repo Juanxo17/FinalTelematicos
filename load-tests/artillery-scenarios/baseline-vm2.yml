@@ -1,0 +1,65 @@
+# Configuracion de prueba de carga baseline para VM2
+config:
+  target: 'http://192.168.50.30'  # IP del balanceador de carga
+  phases:
+    - duration: 60                # Calentamiento de 60 segundos
+      arrivalRate: 5
+      name: "Calentamiento"
+    - duration: 120               # Prueba principal de 2 minutos
+      arrivalRate: 10
+      name: "Prueba Base - Solo VM2"
+    - duration: 60                # Enfriamiento de 60 segundos
+      arrivalRate: 5
+      name: "Enfriamiento"
+  defaults:
+    headers:
+      User-Agent: "Prueba de Carga Artillery - VM2 via Balanceador"
+
+# Escenarios de prueba con diferentes patrones de trafico
+scenarios:
+  - name: "Carga Pagina Principal"  # Mayor peso - trafico principal
+    weight: 40
+    flow:
+      - get:
+          url: "/"
+          
+  - name: "Verificacion Estado API"  # Monitoreo basico de salud
+    weight: 20
+    flow:
+      - get:
+          url: "/api/"
+          
+  - name: "Flujo Login Real"             # Simulacion de autenticacion
+    weight: 30
+    flow:
+      - get:
+          url: "/"
+      - think: 2                    # Pausa para simular usuario real
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+          
+  - name: "Navegacion Feed Autenticado"         # Exploracion de contenido
+    weight: 10
+    flow:
+      - get:
+          url: "/"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - think: 3                    # Tiempo de lectura simulado
+      - get:
+          url: "/api/posts"
+          headers:
+            Authorization: "Bearer {{ authToken }}"

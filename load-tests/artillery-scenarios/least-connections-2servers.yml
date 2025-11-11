@@ -1,0 +1,60 @@
+# Configuracion Least Connections - 2 Servidores (VM1 + VM2)
+config:
+  target: 'http://192.168.50.30'  # IP del balanceador de carga
+  phases:
+    - duration: 60                # Calentamiento de 60 segundos
+      arrivalRate: 5
+      name: "Calentamiento"
+    - duration: 180               # Prueba principal de 3 minutos
+      arrivalRate: 15             # Misma carga que Round Robin para comparar
+      name: "Least Connections - 2 Servidores"
+    - duration: 60                # Enfriamiento de 60 segundos
+      arrivalRate: 5
+      name: "Enfriamiento"
+  defaults:
+    headers:
+      User-Agent: "Prueba Least Connections - 2 Servidores via Balanceador"
+
+# Escenarios de prueba con diferentes patrones de trafico
+scenarios:
+  - name: "Carga Pagina Principal"  # Mayor peso - trafico principal
+    weight: 40
+    flow:
+      - get:
+          url: "/"
+          
+          
+  - name: "Flujo Login Real"             # Simulacion de autenticacion
+    weight: 30
+    flow:
+      - get:
+          url: "/"
+      - think: 2                    # Pausa para simular usuario real
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+          
+  - name: "Navegacion Feed Autenticado"         # Exploracion de contenido
+    weight: 10
+    flow:
+      - get:
+          url: "/"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - think: 3                    # Tiempo de lectura simulado
+      - get:
+          url: "/api/posts"
+          headers:
+            Authorization: "Bearer {{ authToken }}"

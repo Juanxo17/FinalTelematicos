@@ -1,0 +1,54 @@
+config:
+  target: 'http://192.168.50.30'
+  phases:
+    - duration: 60
+      arrivalRate: 5
+      name: "Warmup"
+    - duration: 120
+      arrivalRate: 10
+      name: "Baseline Load Test - VM1 Only"
+    - duration: 60
+      arrivalRate: 5
+      name: "Cooldown"
+  defaults:
+    headers:
+      User-Agent: "Artillery Load Test - Baseline VM1 via LB"
+
+scenarios:
+  - name: "Homepage Load"
+    weight: 40
+    flow:
+      - get:
+          url: "/"
+          
+  - name: "Flujo Login Real"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+          
+  - name: "Navegacion Feed Autenticado"
+    weight: 30
+    flow:
+      - get:
+          url: "/"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            email: "Lgante@gmail.com"
+            password: "keloke"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - think: 1
+      - get:
+          url: "/api/posts"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
